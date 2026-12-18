@@ -63,16 +63,14 @@ def discuter(message, historique, compteur, est_vip):
     if not message.strip():
         return "", historique, compteur, ""
 
-    # Vérification de la limite gratuite si l'utilisateur n'est pas VIP
     if not est_vip and compteur >= ESSAIS_GRATUITS:
         historique.append({"role": "user", "content": message})
         historique.append({"role": "assistant", "content": INFOS_PAIEMENT})
         return "", historique, compteur, f"⚠️ Essais gratuits épuisés (0/{ESSAIS_GRATUITS} restants)."
 
-    # Construction de l'historique pour garder le fil de la conversation
     messages_groq = [{"role": "system", "content": SYSTEM_PROMPT}]
     for msg in historique[-6:]:
-        messages_groq.append({"role": msg["role"], "content": msg["content"]})
+        messages_groq.append({"role": msg["content"] and msg["role"] or "user", "content": msg["content"]})
     messages_groq.append({"role": "user", "content": message})
 
     try:
@@ -98,7 +96,7 @@ def discuter(message, historique, compteur, est_vip):
 
     return "", historique, nouveau_compteur, statut
 
-with gr.Blocks(theme=gr.themes.Soft()) as demo:
+with gr.Blocks() as demo:
     compteur_state = gr.State(0)
     vip_state = gr.State(False)
 
@@ -106,7 +104,7 @@ with gr.Blocks(theme=gr.themes.Soft()) as demo:
     
     statut_affichage = gr.Markdown(f"🎁 Essais gratuits restants : {ESSAIS_GRATUITS}/{ESSAIS_GRATUITS}")
     
-    chatbot = gr.Chatbot(type="messages", height=420, label="Discussion avec AfricaGPT")
+    chatbot = gr.Chatbot(height=420, label="Discussion avec AfricaGPT")
     
     with gr.Row():
         msg_input = gr.Textbox(placeholder="Posez votre question ici (ex: Mbote ! Ndenge nini ?)...", show_label=False, scale=4)
@@ -122,4 +120,4 @@ with gr.Blocks(theme=gr.themes.Soft()) as demo:
     msg_input.submit(discuter, [msg_input, chatbot, compteur_state, vip_state], [msg_input, chatbot, compteur_state, statut_affichage])
     btn_code.click(verifier_code, [code_input], [vip_state, msg_code])
 
-demo.launch()
+demo.launch(server_name="0.0.0.0", server_port=int(os.environ.get("PORT", 7860)))
