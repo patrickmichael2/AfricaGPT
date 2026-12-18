@@ -2,19 +2,36 @@ import os
 import gradio as gr
 from groq import Groq
 
-# Connexion sécurisée via les variables d'environnement
+# Connexion sécurisée via les variables d'environnement Render
 API_KEY = os.environ.get("GROQ_API_KEY")
 client = Groq(api_key=API_KEY)
 
-# Configuration commerciale (5 essais gratuits)
+# Configuration commerciale (5 essais gratuits + Grille tarifaire complète)
 ESSAIS_GRATUITS = 5
 INFOS_PAIEMENT = """
 🔒 **Vos 5 questions d'essai gratuites sont terminées.**
 
-Pour continuer à utiliser **AfricaGPT** en illimité :
-1. Envoyez **2 $ (ou 5 500 FC)** par Mobile Money (M-Pesa / Airtel / Orange) au : **+243 XXX XXX XXX**
-2. Envoyez la capture du paiement sur WhatsApp au : **+243 XXX XXX XXX**
-3. Entrez le **Code d'accès VIP** reçu dans la case ci-dessous pour débloquer l'application !
+Pour débloquer **AfricaGPT** en accès illimité, choisissez votre formule :
+
+👤 **USAGE PERSONNEL (Individu — Offre de lancement) :**
+* **Mensuel :** 2 $ / mois *(ou 5 500 FC)*
+* **Annuel :** 20 $ / an *(ou 55 000 FC — 2 mois offerts)*
+
+🤝 **ONG LOCALES & ASSOCIATIONS (ASBL) :**
+* **Mensuel :** 8 $ / mois *(ou 22 000 FC)*
+* **Annuel :** 80 $ / an *(ou 220 000 FC — 2 mois offerts)*
+
+🏢 **SOCIÉTÉS / ENTREPRISES :**
+* **Mensuel :** 15 $ / mois *(ou 42 000 FC)*
+* **Annuel :** 150 $ / an *(ou 420 000 FC — 2 mois offerts)*
+
+🌍 **AGENCES DES NATIONS UNIES (HCR, UNICEF...) & ONGI :**
+* **Licence Multi-Utilisateurs / Déploiement sur mesure :** **Sur devis** *(facturation officielle, serveur dédié et personnalisation linguistique)*.
+
+---
+### 📲 Comment activer votre accès :
+1. **Particuliers, ASBL & PME :** Envoyez le montant par **Orange Money** au **`+243 892 336 324`** *(Nom du titulaire : **KONGAWI PATRICK MICHAEL**)*, puis envoyez la capture du paiement sur **WhatsApp** au **`+243 892 336 324`** pour recevoir votre **Code VIP**.
+2. **Institutions & Nations Unies :** Contactez-nous directement sur **WhatsApp** au **`+243 892 336 324`** pour recevoir une offre technique et financière (Proforma).
 """
 
 # Identité d'AfricaGPT
@@ -57,7 +74,7 @@ def verifier_code(code_saisi):
     codes_valides = [c.strip().upper() for c in codes_valides_str.split(",") if c.strip()]
     if code_saisi.strip().upper() in codes_valides:
         return True, "✅ **Code VIP validé ! Accès illimité débloqué.**"
-    return False, "❌ **Code invalide.** Vérifiez votre code ou contactez-nous sur WhatsApp."
+    return False, "❌ **Code invalide.** Vérifiez votre code ou contactez-nous sur WhatsApp au +243 892 336 324."
 
 def discuter(message, historique, compteur, est_vip):
     if not message.strip():
@@ -70,7 +87,7 @@ def discuter(message, historique, compteur, est_vip):
 
     messages_groq = [{"role": "system", "content": SYSTEM_PROMPT}]
     for msg in historique[-6:]:
-        messages_groq.append({"role": msg["content"] and msg["role"] or "user", "content": msg["content"]})
+        messages_groq.append({"role": msg["role"], "content": msg["content"]})
     messages_groq.append({"role": "user", "content": message})
 
     try:
