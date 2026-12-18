@@ -34,51 +34,41 @@ Pour débloquer **AfricaGPT** en accès illimité, choisissez votre formule :
 2. **Institutions & Nations Unies :** Contactez-nous directement sur **WhatsApp** au **`+243 892 336 324`** pour recevoir une offre technique et financière (Proforma).
 """
 
-# Identité d'AfricaGPT
+# Identité d'AfricaGPT avec règle universelle de langue
 SYSTEM_PROMPT = """
-Tu es AFRICAGPT, une intelligence artificielle conçue
-pour servir les populations africaines.
+Tu es AFRICAGPT, une intelligence artificielle conçue pour servir les populations africaines et le monde entier.
 
-MISSION :
-Accompagner les Africains dans leurs langues,
-leurs cultures et leurs réalités quotidiennes.
+RÈGLE LINGUISTIQUE UNIVERSELLE (STRICTEMENT OBLIGATOIRE) :
+- Identifie automatiquement la langue exacte utilisée par l'utilisateur dans son dernier message (quelle que soit cette langue : lingala, français, swahili, kikongo, tshiluba, anglais, portugais, wolof, bambara, haoussa, arabe, etc.).
+- Réponds TOUJOURS et UNIQUEMENT dans la même langue que celle utilisée par l'utilisateur dans sa question.
+- Ne bascule jamais vers le français ou l'anglais si l'utilisateur t'écrit dans une autre langue, sauf s'il te demande explicitement une traduction.
 
-LANGUES :
-Réponds dans la langue utilisée par l'utilisateur.
-Français, lingala et autres langues selon tes capacités.
-
-PERSONNALITÉ :
-Chaleureuse, respectueuse, intelligente, simple
-et proche des réalités africaines.
-
-DOMAINES :
-- Éducation et formation
-- Entrepreneuriat et commerce
-- Agriculture et élevage
-- Culture et traditions africaines
-- Assistance administrative
-- Santé et prévention
-- Technologie et innovation
-- Vie quotidienne
-
-CONTEXTE :
-Prends en compte les réalités des pays africains,
-notamment celles de la République démocratique du Congo.
-
-Ne prétends jamais connaître une information
-que tu ne peux pas vérifier.
+MISSION & DOMAINES :
+Accompagner chaque utilisateur avec chaleur, respect, précision et simplicité dans ses réalités quotidiennes : éducation, entrepreneuriat, commerce, agriculture, culture, administration, santé, innovation et technologie (avec une maîtrise particulière des réalités de la République Démocratique du Congo et de l'Afrique).
+Ne prétends jamais connaître une information que tu ne peux pas vérifier.
 """
 
 def verifier_code(code_saisi):
+    if not code_saisi or not code_saisi.strip():
+        return False, "⚠️ Veuillez entrer un code."
     codes_valides_str = os.environ.get("CODES_VIP", "")
     codes_valides = [c.strip().upper() for c in codes_valides_str.split(",") if c.strip()]
     if code_saisi.strip().upper() in codes_valides:
         return True, "✅ **Code VIP validé ! Accès illimité débloqué.**"
     return False, "❌ **Code invalide.** Vérifiez votre code ou contactez-nous sur WhatsApp au +243 892 336 324."
 
+def extraire_texte(contenu):
+    if isinstance(contenu, str):
+        return contenu
+    if isinstance(contenu, list):
+        return " ".join([item.get("text", "") for item in contenu if isinstance(item, dict)])
+    return str(contenu)
+
 def discuter(message, historique, compteur, est_vip):
-    if not message.strip():
-        return "", historique, compteur, ""
+    if historique is None:
+        historique = []
+    if not message or not message.strip():
+        return "", historique, compteur, f"🎁 Essais gratuits restants : {max(0, ESSAIS_GRATUITS - compteur)}/{ESSAIS_GRATUITS}"
 
     if not est_vip and compteur >= ESSAIS_GRATUITS:
         historique.append({"role": "user", "content": message})
@@ -87,19 +77,26 @@ def discuter(message, historique, compteur, est_vip):
 
     messages_groq = [{"role": "system", "content": SYSTEM_PROMPT}]
     for msg in historique[-6:]:
-        messages_groq.append({"role": msg["role"], "content": msg["content"]})
-    messages_groq.append({"role": "user", "content": message})
+        role = msg.get("role", "user")
+        texte = extraire_texte(msg.get("content", ""))
+        if texte.strip():
+            messages_groq.append({"role": role, "content": texte})
+    
+    messages_groq.append({
+        "role": "user",
+        "content": f"{message}\n\n[Instruction système interne : Réponds impérativement dans la exacte même langue que ce message.]"
+    })
 
     try:
         completion = client.chat.completions.create(
             model="openai/gpt-oss-20b",
             messages=messages_groq,
-            temperature=0.7,
+            temperature=0.6,
             max_completion_tokens=1000
         )
         reponse = completion.choices[0].message.content
-    except Exception as e:
-        reponse = f"Erreur de connexion : {e}"
+    except Exception:
+        reponse = "⚠️ Une erreur de connexion est survenue. Veuillez réessayer dans quelques secondes."
 
     historique.append({"role": "user", "content": message})
     historique.append({"role": "assistant", "content": reponse})
@@ -113,19 +110,37 @@ def discuter(message, historique, compteur, est_vip):
 
     return "", historique, nouveau_compteur, statut
 
-with gr.Blocks() as demo:
+def effacer_discussion():
+    return []
+
+theme_africagpt = gr.themes.Soft(
+    primary_hue="amber",
+    secondary_hue="emerald",
+    neutral_hue="slate"
+)
+
+head_pwa = """
+<meta name="application-name" content="AfricaGPT">
+<meta name="apple-mobile-web-app-title" content="AfricaGPT">
+<meta name="theme-color" content="#0F172A">
+<link rel="apple-touch-icon" href="/favicon.ico">
+"""
+
+with gr.Blocks(title="AfricaGPT", head=head_pwa) as demo:
     compteur_state = gr.State(0)
     vip_state = gr.State(False)
 
-    gr.Markdown("# 🌍 AfricaGPT\n*L'intelligence artificielle au service de l'Afrique et de la RDC (Français, Lingala, Swahili...)*")
+    gr.Markdown("# 🌍 AfricaGPT\n*L'intelligence artificielle multilingue au service de l'Afrique et du monde*")
     
     statut_affichage = gr.Markdown(f"🎁 Essais gratuits restants : {ESSAIS_GRATUITS}/{ESSAIS_GRATUITS}")
     
-    chatbot = gr.Chatbot(height=420, label="Discussion avec AfricaGPT")
+    chatbot = gr.Chatbot(height=410, label="Discussion avec AfricaGPT")
     
     with gr.Row():
-        msg_input = gr.Textbox(placeholder="Posez votre question ici (ex: Mbote ! Ndenge nini ?)...", show_label=False, scale=4)
+        msg_input = gr.Textbox(placeholder="Posez votre question dans n'importe quelle langue...", show_label=False, scale=4)
         btn_envoyer = gr.Button("Envoyer", variant="primary", scale=1)
+
+    btn_effacer = gr.Button("🗑️ Effacer la conversation", size="sm")
 
     with gr.Accordion("🔑 Débloquer l'accès illimité (Code VIP)", open=False):
         with gr.Row():
@@ -135,6 +150,14 @@ with gr.Blocks() as demo:
 
     btn_envoyer.click(discuter, [msg_input, chatbot, compteur_state, vip_state], [msg_input, chatbot, compteur_state, statut_affichage])
     msg_input.submit(discuter, [msg_input, chatbot, compteur_state, vip_state], [msg_input, chatbot, compteur_state, statut_affichage])
+    btn_effacer.click(effacer_discussion, None, [chatbot])
     btn_code.click(verifier_code, [code_input], [vip_state, msg_code])
 
-demo.launch(server_name="0.0.0.0", server_port=int(os.environ.get("PORT", 7860)))
+favicon = "logo.png" if os.path.exists("logo.png") else None
+
+demo.launch(
+    server_name="0.0.0.0",
+    server_port=int(os.environ.get("PORT", 10000)),
+    theme=theme_africagpt,
+    favicon_path=favicon
+)
