@@ -6,7 +6,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app.py .
-COPY logo.png .
+COPY *.png .
 
 EXPOSE 10000
 ENV PORT=10000
