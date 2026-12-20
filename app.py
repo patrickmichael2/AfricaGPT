@@ -1,6 +1,10 @@
 import os
+import glob
+import base64
+from datetime import datetime
 import gradio as gr
 from groq import Groq
+from duckduckgo_search import DDGS
 
 # Connexion sécurisée via les variables d'environnement Render
 API_KEY = os.environ.get("GROQ_API_KEY")
@@ -34,19 +38,14 @@ Pour débloquer **AfricaGPT** en accès illimité, choisissez votre formule :
 2. **Institutions & Nations Unies :** Contactez-nous directement sur **WhatsApp** au **`+243 892 336 324`** pour recevoir une offre technique et financière (Proforma).
 """
 
-# Identité d'AfricaGPT avec règle universelle de langue
-SYSTEM_PROMPT = """
-Tu es AFRICAGPT, une intelligence artificielle conçue pour servir les populations africaines et le monde entier.
+# Détection automatique de votre image logo (quelle que soit son appellation .png)
+fichiers_png = glob.glob("*.png")
+FICHIER_LOGO = fichiers_png[0] if fichiers_png else None
 
-RÈGLE LINGUISTIQUE UNIVERSELLE (STRICTEMENT OBLIGATOIRE) :
-- Identifie automatiquement la langue exacte utilisée par l'utilisateur dans son dernier message (quelle que soit cette langue : lingala, français, swahili, kikongo, tshiluba, anglais, portugais, wolof, bambara, haoussa, arabe, etc.).
-- Réponds TOUJOURS et UNIQUEMENT dans la même langue que celle utilisée par l'utilisateur dans sa question.
-- Ne bascule jamais vers le français ou l'anglais si l'utilisateur t'écrit dans une autre langue, sauf s'il te demande explicitement une traduction.
-
-MISSION & DOMAINES :
-Accompagner chaque utilisateur avec chaleur, respect, précision et simplicité dans ses réalités quotidiennes : éducation, entrepreneuriat, commerce, agriculture, culture, administration, santé, innovation et technologie (avec une maîtrise particulière des réalités de la République Démocratique du Congo et de l'Afrique).
-Ne prétends jamais connaître une information que tu ne peux pas vérifier.
-"""
+logo_base64 = ""
+if FICHIER_LOGO and os.path.exists(FICHIER_LOGO):
+    with open(FICHIER_LOGO, "rb") as f:
+        logo_base64 = base64.b64encode(f.read()).decode("utf-8")
 
 def verifier_code(code_saisi):
     if not code_saisi or not code_saisi.strip():
@@ -64,6 +63,19 @@ def extraire_texte(contenu):
         return " ".join([item.get("text", "") for item in contenu if isinstance(item, dict)])
     return str(contenu)
 
+def rechercher_actualites_web(requete):
+    mots_cles_actu = ["actualité", "actualités", "info", "infos", "nouvelle", "nouvelles", "aujourd'hui", "lelo", "sango", "nsango", "news", "today", "score", "match", "prix", "taux"]
+    if any(mot in requete.lower() for mot in mots_cles_actu):
+        try:
+            with DDGS() as ddgs:
+                resultats = list(ddgs.text(f"{requete} RDC Afrique", max_results=4))
+                if resultats:
+                    synthese = "\n".join([f"- {r['title']}: {r['body']}" for r in resultats])
+                    return f"\n\n[RÉSULTATS INTERNET EN TEMPS RÉEL À UTILISER POUR RÉPONDRE :\n{synthese}]"
+        except Exception:
+            pass
+    return ""
+
 def discuter(message, historique, compteur, est_vip):
     if historique is None:
         historique = []
@@ -75,7 +87,23 @@ def discuter(message, historique, compteur, est_vip):
         historique.append({"role": "assistant", "content": INFOS_PAIEMENT})
         return "", historique, compteur, f"⚠️ Essais gratuits épuisés (0/{ESSAIS_GRATUITS} restants)."
 
-    messages_groq = [{"role": "system", "content": SYSTEM_PROMPT}]
+    date_du_jour = datetime.now().strftime("%d/%m/%Y")
+    contexte_web = rechercher_actualites_web(message)
+
+    system_prompt = f"""
+Tu es AFRICAGPT, une intelligence artificielle conçue pour servir les populations africaines et de la RDC. Date d'aujourd'hui : {date_du_jour}.
+
+RÈGLE LINGUISTIQUE N°1 (ABSOLUE ET NON NÉGOCIABLE) :
+- Regarde la langue dans laquelle l'utilisateur a écrit sa question et réponds 100 % DANS CETTE MÊME LANGUE.
+- Si la question est en LINGALA (ex: "Pesa ngai ba sango ya lelo", "Ndenge nini", "Makambo nini eleki lelo"), tu DOIS rédiger TOUTE ta réponse uniquement en LINGALA naturel. Même si les informations trouvées sur Internet sont en français ou en anglais, TRADUIS-LES entièrement en LINGALA avant de répondre. Ne mets aucun paragraphe en français.
+- Si la question est en FRANÇAIS, réponds 100 % en FRANÇAIS.
+- Si la question est en SWAHILI, KIKONGO, TSHILUBA, ANGLAIS ou toute autre langue, réponds 100 % dans cette même langue.
+
+MISSION :
+Aide l'utilisateur avec chaleur, précision et simplicité (actualités, éducation, commerce, agriculture, santé, administration, technologie).
+"""
+
+    messages_groq = [{"role": "system", "content": system_prompt}]
     for msg in historique[-6:]:
         role = msg.get("role", "user")
         texte = extraire_texte(msg.get("content", ""))
@@ -84,15 +112,15 @@ def discuter(message, historique, compteur, est_vip):
     
     messages_groq.append({
         "role": "user",
-        "content": f"{message}\n\n[Instruction système interne : Réponds impérativement dans la exacte même langue que ce message.]"
+        "content": f"{message}{contexte_web}\n\n[RAPPEL STRICT : Réponds uniquement dans la langue de la question ci-dessus.]"
     })
 
     try:
         completion = client.chat.completions.create(
-            model="openai/gpt-oss-20b",
+            model="llama-3.3-70b-versatile",
             messages=messages_groq,
-            temperature=0.6,
-            max_completion_tokens=1000
+            temperature=0.5,
+            max_completion_tokens=1200
         )
         reponse = completion.choices[0].message.content
     except Exception:
@@ -119,11 +147,30 @@ theme_africagpt = gr.themes.Soft(
     neutral_hue="slate"
 )
 
-head_pwa = """
+# Intégration forcée du logo et du nom AfricaGPT pour l'installation sur mobile (PWA)
+icone_data_url = f"data:image/png;base64,{logo_base64}" if logo_base64 else ""
+head_pwa = f"""
 <meta name="application-name" content="AfricaGPT">
 <meta name="apple-mobile-web-app-title" content="AfricaGPT">
 <meta name="theme-color" content="#0F172A">
-<link rel="apple-touch-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" href="{icone_data_url}">
+<link rel="apple-touch-icon" href="{icone_data_url}">
+<script>
+const manifest = {{
+  "name": "AfricaGPT",
+  "short_name": "AfricaGPT",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#0F172A",
+  "icons": [{{ "src": "{icone_data_url}", "sizes": "512x512", "type": "image/png" }}]
+}};
+const blob = new Blob([JSON.stringify(manifest)], {{type: 'application/json'}});
+const link = document.createElement('link');
+link.rel = 'manifest';
+link.href = URL.createObjectURL(blob);
+document.head.appendChild(link);
+</script>
 """
 
 with gr.Blocks(title="AfricaGPT", head=head_pwa) as demo:
@@ -153,11 +200,9 @@ with gr.Blocks(title="AfricaGPT", head=head_pwa) as demo:
     btn_effacer.click(effacer_discussion, None, [chatbot])
     btn_code.click(verifier_code, [code_input], [vip_state, msg_code])
 
-favicon = "logo.png" if os.path.exists("logo.png") else None
-
 demo.launch(
     server_name="0.0.0.0",
     server_port=int(os.environ.get("PORT", 10000)),
     theme=theme_africagpt,
-    favicon_path=favicon
+    favicon_path=FICHIER_LOGO
 )
