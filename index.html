@@ -27,11 +27,11 @@
         .paywall { background: #172033; border: 1px solid #F59E0B; border-radius: 16px; padding: 16px; font-size: 0.9rem; line-height: 1.5; }
         .paywall h3 { color: #FBBF24; margin-bottom: 8px; }
         .paywall ul { margin: 8px 0 12px 18px; }
-        .toolbar { display: flex; justify-content: space-between; padding: 6px 16px; background: #0F172A; border-top: 1px solid #1E293B; }
-        .btn-link { background: none; border: none; color: #94A3B8; font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
+        .toolbar { display: flex; justify-content: space-between; padding: 8px 16px; background: #0F172A; border-top: 1px solid #1E293B; }
+        .btn-link { background: none; border: none; color: #94A3B8; font-size: 0.85rem; cursor: pointer; text-decoration: underline; padding: 4px; }
         .vip-panel { display: none; padding: 12px 16px; background: #1E293B; border-top: 1px solid #334155; gap: 8px; flex-direction: column; }
         .vip-row { display: flex; gap: 8px; }
-        .vip-row input { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #475569; background: #0F172A; color: #FFF; }
+        .vip-row input { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #475569; background: #0F172A; color: #FFF; font-size: 1rem; }
         .vip-row button { padding: 10px 16px; border-radius: 10px; border: none; background: #10B981; color: #064E3B; font-weight: 700; cursor: pointer; }
         .input-area { display: flex; gap: 8px; padding: 12px 16px; background: #111827; border-top: 1px solid #1F2937; }
         .input-area input { flex: 1; padding: 12px 14px; border-radius: 14px; border: 1px solid #374151; background: #1F2937; color: #FFF; font-size: 1rem; outline: none; }
@@ -56,129 +56,126 @@
     </div>
 
     <div class="toolbar">
-        <button class="btn-link" onclick="effacerChat()">🗑️ Effacer</button>
-        <button class="btn-link" style="color:#FBBF24; font-weight:600;" onclick="toggleVip()">🔑 Entrer un Code VIP</button>
+        <button type="button" class="btn-link" onclick="effacerChat()">🗑️ Effacer</button>
+        <button type="button" class="btn-link" style="color:#FBBF24; font-weight:600;" onclick="toggleVip()">🔑 Entrer un Code VIP</button>
     </div>
 
     <div id="vip-panel" class="vip-panel">
         <div class="vip-row">
             <input type="text" id="code-input" placeholder="Entrez votre code VIP...">
-            <button onclick="activerVip()">Activer</button>
+            <button type="button" onclick="activerVip()">Activer</button>
         </div>
         <div id="vip-msg" style="font-size:0.85rem; color:#FBBF24;"></div>
     </div>
 
     <div class="input-area">
         <input type="text" id="msg-input" placeholder="Écrivez votre question..." onkeypress="if(event.key==='Enter') envoyer()">
-        <button onclick="envoyer()">Envoyer</button>
+        <button type="button" onclick="envoyer()">Envoyer</button>
     </div>
 
     <script>
-        const MAX_ESSAIS = 5;
-        let compteur = parseInt(localStorage.getItem('africagpt_compteur') || '0');
-        let estVip = localStorage.getItem('africagpt_vip') === 'true';
-        let codeVipSauve = localStorage.getItem('africagpt_code') || '';
-        let expVip = localStorage.getItem('africagpt_exp') || '';
-        let historique = new Array();
+        var MAX_ESSAIS = 5;
+        var compteur = parseInt(localStorage.getItem("africagpt_compteur") || "0");
+        var estVip = localStorage.getItem("africagpt_vip") === "true";
+        var codeVipSauve = localStorage.getItem("africagpt_code") || "";
+        var expVip = localStorage.getItem("africagpt_exp") || "";
+        var historique = [];
 
         function verifierExpirationLocale() {
             if (estVip && expVip) {
-                const aujourdhui = new Date().toISOString().split('T')[0];
+                var aujourdhui = new Date().toISOString().split("T")[0];
                 if (aujourdhui > expVip) {
                     estVip = false;
-                    localStorage.setItem('africagpt_vip', 'false');
+                    localStorage.setItem("africagpt_vip", "false");
                 }
             }
         }
 
         function majBadge() {
             verifierExpirationLocale();
-            const badge = document.getElementById('quota-badge');
+            var badge = document.getElementById("quota-badge");
             if (estVip) {
-                badge.textContent = expVip ? '🌟 VIP (jusqu\'au ' + expVip + ')' : '🌟 VIP Actif';
-                badge.classList.add('badge-vip');
+                badge.textContent = expVip ? ("🌟 VIP (" + expVip + ")") : "🌟 VIP Actif";
+                badge.classList.add("badge-vip");
             } else {
-                badge.classList.remove('badge-vip');
-                const restant = Math.max(0, MAX_ESSAIS - compteur);
-                badge.textContent = '🎁 ' + restant + '/' + MAX_ESSAIS + ' gratuits';
+                badge.classList.remove("badge-vip");
+                var restant = Math.max(0, MAX_ESSAIS - compteur);
+                badge.textContent = "🎁 " + restant + "/" + MAX_ESSAIS + " gratuits";
             }
         }
         majBadge();
 
         function toggleVip() {
-            const p = document.getElementById('vip-panel');
-            p.style.display = p.style.display === 'flex' ? 'none' : 'flex';
+            var p = document.getElementById("vip-panel");
+            p.style.display = (p.style.display === "flex") ? "none" : "flex";
         }
 
         function effacerChat() {
-            historique = new Array();
-            document.getElementById('chat-box').innerHTML = '<div class="msg msg-bot">🌍 Discussion effacée. Pose-moi ta question !</div>';
+            historique = [];
+            document.getElementById("chat-box").innerHTML = '<div class="msg msg-bot">🌍 Discussion effacée. Pose-moi ta question !</div>';
         }
 
         async function activerVip() {
-            const code = document.getElementById('code-input').value.trim();
-            const msgDiv = document.getElementById('vip-msg');
-            msgDiv.textContent = 'Vérification...';
-            const res = await fetch('/api/verifier-code', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ code: code })
-            });
-            const data = await res.json();
-            msgDiv.textContent = data.message;
-            if (data.valide) {
-                estVip = true;
-                codeVipSauve = code;
-                expVip = data.expiration || '';
-                localStorage.setItem('africagpt_vip', 'true');
-                localStorage.setItem('africagpt_code', codeVipSauve);
-                localStorage.setItem('africagpt_exp', expVip);
-                majBadge();
+            var code = document.getElementById("code-input").value.trim();
+            var msgDiv = document.getElementById("vip-msg");
+            if (!code) {
+                msgDiv.textContent = "⚠️ Entrez un code.";
+                return;
+            }
+            msgDiv.textContent = "⏳ Vérification en cours...";
+            try {
+                var res = await fetch("/api/verifier-code", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ code: code })
+                });
+                var data = await res.json();
+                msgDiv.textContent = data.message;
+                if (data.valide) {
+                    estVip = true;
+                    codeVipSauve = code;
+                    expVip = data.expiration || "";
+                    localStorage.setItem("africagpt_vip", "true");
+                    localStorage.setItem("africagpt_code", codeVipSauve);
+                    localStorage.setItem("africagpt_exp", expVip);
+                    majBadge();
+                }
+            } catch (e) {
+                msgDiv.textContent = "⚠️ Erreur de connexion au serveur.";
             }
         }
 
         function afficherPaywall(expire) {
-            const box = document.getElementById('chat-box');
-            const div = document.createElement('div');
-            div.className = 'paywall';
-            const titre = expire
-                ? '<h3>⏳ Votre abonnement VIP est arrivé à expiration</h3>'
-                : '<h3>🔒 Vos 5 questions gratuites sont terminées</h3>';
+            var box = document.getElementById("chat-box");
+            var div = document.createElement("div");
+            div.className = "paywall";
+            var titre = expire
+                ? "<h3>⏳ Votre abonnement VIP est arrivé à expiration</h3>"
+                : "<h3>🔒 Vos 5 questions gratuites sont terminées</h3>";
             div.innerHTML = titre +
-                '<p>Débloquez ou renouvelez <b>AfricaGPT</b> avec notre tarif de lancement :</p>' +
-                '<ul>' +
-                '<li><b>👤 Personnel :</b> 2 $ / mois (5 500 FC) ou 20 $ / an</li>' +
-                '<li><b>🤝 ONG / ASBL :</b> 8 $ / mois (22 000 FC) ou 80 $ / an</li>' +
-                '<li><b>🏢 Société :</b> 15 $ / mois (42 000 FC) ou 150 $ / an</li>' +
-                '<li><b>🌍 Nations Unies (HCR...) :</b> Sur devis</li>' +
-                '</ul>' +
-                '<p><b>📲 Activation :</b> Payez par <b>Orange Money</b> au <b>+243 892 336 324</b> (Titulaire : <b>KONGAWI PATRICK MICHAEL</b>), envoyez la capture sur <b>WhatsApp</b> au même numéro, puis cliquez sur <b>🔑 Entrer un Code VIP</b> en bas.</p>';
+                "<p>Débloquez ou renouvelez <b>AfricaGPT</b> avec notre tarif de lancement :</p>" +
+                "<ul>" +
+                "<li><b>👤 Personnel :</b> 2 $ / mois (5 500 FC) ou 20 $ / an</li>" +
+                "<li><b>🤝 ONG / ASBL :</b> 8 $ / mois (22 000 FC) ou 80 $ / an</li>" +
+                "<li><b>🏢 Société :</b> 15 $ / mois (42 000 FC) ou 150 $ / an</li>" +
+                "<li><b>🌍 Nations Unies (HCR...) :</b> Sur devis</li>" +
+                "</ul>" +
+                "<p><b>📲 Activation :</b> Payez par <b>Orange Money</b> au <b>+243 892 336 324</b> (Titulaire : <b>KONGAWI PATRICK MICHAEL</b>), envoyez la capture sur <b>WhatsApp</b> au même numéro, puis cliquez sur <b>🔑 Entrer un Code VIP</b> en bas.</p>";
             box.appendChild(div);
             box.scrollTop = box.scrollHeight;
         }
 
         async function envoyer() {
-            const input = document.getElementById('msg-input');
-            const texte = input.value.trim();
+            var input = document.getElementById("msg-input");
+            var texte = input.value.trim();
             if (!texte) return;
-            input.value = '';
+            input.value = "";
 
             verifierExpirationLocale();
-            const box = document.getElementById('chat-box');
-            const userDiv = document.createElement('div');
-            userDiv.className = 'msg msg-user';
+            var box = document.getElementById("chat-box");
+            var userDiv = document.createElement("div");
+            userDiv.className = "msg msg-user";
             userDiv.textContent = texte;
             box.appendChild(userDiv);
 
             if (!estVip && compteur >= MAX_ESSAIS) {
-                afficherPaywall(expVip !== '');
-                return;
-            }
-
-            const botDiv = document.createElement('div');
-            botDiv.className = 'msg msg-bot';
-            botDiv.textContent = '⏳ AfricaGPT réfléchit...';
-            box.appendChild(botDiv);
-            box.scrollTop = box.scrollHeight;
-
-            try {
