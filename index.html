@@ -1,1 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AfricaGPT</title>
+    <meta name="application-name" content="AfricaGPT">
+    <meta name="apple-mobile-web-app-title" content="AfricaGPT">
+    <meta name="theme-color" content="#0B1120">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="apple-touch-icon" href="/logo.png">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: #0B1120; color: #F8FAFC; display: flex; flex-direction: column; height: 100dvh; max-width: 720px; margin: 0 auto; }
+        header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #111827; border-bottom: 1px solid #1F2937; }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .logo-img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35); }
+        .brand h1 { font-size: 1.25rem; font-weight: 700; color: #FBBF24; }
+        .brand p { font-size: 0.75rem; color: #9CA3AF; }
+        .badge-quota { background: #1E293B; border: 1px solid #334155; padding: 6px 10px; border-radius: 20px; font-size: 0.78rem; color: #34D399; font-weight: 600; }
+        .badge-vip { background: linear-gradient(135deg, #D97706, #F59E0B); color: #0B1120; border: none; }
+        #chat-box { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .msg { max-width: 85%; padding: 12px 15px; border-radius: 16px; line-height: 1.45; font-size: 0.95rem; white-space: pre-wrap; word-wrap: break-word; }
+        .msg-user { align-self: flex-end; background: linear-gradient(135deg, #D97706, #B45309); color: #FFF; border-bottom-right-radius: 4px; }
+        .msg-bot { align-self: flex-start; background: #1E293B; color: #F1F5F9; border: 1px solid #334155; border-bottom-left-radius: 4px; }
+        .paywall { background: #172033; border: 1px solid #F59E0B; border-radius: 16px; padding: 16px; font-size: 0.9rem; line-height: 1.5; }
+        .paywall h3 { color: #FBBF24; margin-bottom: 8px; }
+        .paywall ul { margin: 8px 0 12px 18px; }
+        .toolbar { display: flex; justify-content: space-between; padding: 6px 16px; background: #0F172A; border-top: 1px solid #1E293B; }
+        .btn-link { background: none; border: none; color: #94A3B8; font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
+        .vip-panel { display: none; padding: 12px 16px; background: #1E293B; border-top: 1px solid #334155; gap: 8px; flex-direction: column; }
+        .vip-row { display: flex; gap: 8px; }
+        .vip-row input { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #475569; background: #0F172A; color: #FFF; }
+        .vip-row button { padding: 10px 16px; border-radius: 10px; border: none; background: #10B981; color: #064E3B; font-weight: 700; cursor: pointer; }
+        .input-area { display: flex; gap: 8px; padding: 12px 16px; background: #111827; border-top: 1px solid #1F2937; }
+        .input-area input { flex: 1; padding: 12px 14px; border-radius: 14px; border: 1px solid #374151; background: #1F2937; color: #FFF; font-size: 1rem; outline: none; }
+        .input-area input:focus { border-color: #F59E0B; }
+        .input-area button { padding: 0 18px; border-radius: 14px; border: none; background: linear-gradient(135deg, #F59E0B, #D97706); color: #0B1120; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="brand">
+            <img src="/logo.png" alt="AfricaGPT" class="logo-img" onerror="this.style.display='none'">
+            <div>
+                <h1>AfricaGPT</h1>
+                <p>L'IA multilingue d'Afrique</p>
+            </div>
+        </div>
+        <div id="quota-badge" class="badge-quota">🎁 5/5 gratuits</div>
+    </header>
+
+    <div id="chat-box">
+        <div class="msg msg-bot">🌍 <b>Mbote ! Bara ala ! Habari ! Bonjour !</b><br>Je suis <b>AfricaGPT</b>. Pose-moi ta question dans n'importe quelle langue, je te répondrai dans ta langue.</div>
+    </div>
+
+    <div class="toolbar">
+        <button class="btn-link" onclick="effacerChat()">🗑️ Effacer</button>
+        <button class="btn-link" style="color:#FBBF24; font-weight:600;" onclick="toggleVip()">🔑 Entrer un Code VIP</button>
+    </div>
+
+    <div id="vip-panel" class="vip-panel">
+        <div class="vip-row">
+            <input type="text" id="code-input" placeholder="Entrez votre code VIP...">
+            <button onclick="activerVip()">Activer</button>
+        </div>
+        <div id="vip-msg" style="font-size:0.85rem; color:#FBBF24;"></div>
+    </div>
+
+    <div class="input-area">
+        <input type="text" id="msg-input" placeholder="Écrivez votre question..." onkeypress="if(event.key==='Enter') envoyer()">
+        <button onclick="envoyer()">Envoyer</button>
+    </div>
+
+    <script>
+        const MAX_ESSAIS = 5;
+        let compteur = parseInt(localStorage.getItem('africagpt_compteur') || '0');
+        let estVip = localStorage.getItem('africagpt_vip') === 'true';
+        let historique = new Array();
+
+        function majBadge() {
+            const badge = document.getElementById('quota-badge');
+            if (estVip) {
+                badge.textContent = '🌟 VIP Illimité';
+                badge.classList.add('badge-vip');
+            } else {
+                const restant = Math.max(0, MAX_ESSAIS - compteur);
+                badge.textContent = '🎁 ' + restant + '/' + MAX_ESSAIS + ' gratuits';
+            }
+        }
+        majBadge();
+
+        function toggleVip() {
+            const p = document.getElementById('vip-panel');
+            p.style.display = p.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        function effacerChat() {
+            historique = new Array();
+            document.getElementById('chat-box').innerHTML = '<div class="msg msg-bot">🌍 Discussion effacée. Pose-moi ta question !</div>';
+        }
+
+        async function activerVip() {
+            const code = document.getElementById('code-input').value;
+            const msgDiv = document.getElementById('vip-msg');
+            msgDiv.textContent = 'Vérification...';
+            const res = await fetch('/api/verifier-code', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code: code })
+            });
+            const data = await res.json();
+            msgDiv.textContent = data.message;
+            if (data.valide) {
+                estVip = true;
+                localStorage.setItem('africagpt_vip', 'true');
+                majBadge();
+            }
+        }
+
+        function afficherPaywall() {
+            const box = document.getElementById('chat-box');
+            const div = document.createElement('div');
+            div.className = 'paywall';
+            div.innerHTML = '<h3>🔒 Vos 5 questions gratuites sont terminées</h3>' +
+                '<p>Débloquez <b>AfricaGPT</b> en illimité avec notre tarif de lancement :</p>' +
+                '<ul>' +
+                '<li><b>👤 Personnel :</b> 2 $ / mois (5 500 FC) ou 20 $ / an</li>' +
+                '<li><b>🤝 ONG / ASBL :</b> 8 $ / mois (22 000 FC) ou 80 $ / an</li>' +
+                '<li><b>🏢 Société :</b> 15 $ / mois (42 000 FC) ou 150 $ / an</li>' +
+                '<li><b>🌍 Nations Unies (HCR...) :</b> Sur devis</li>' +
+                '</ul>' +
+                '<p><b>📲 Activation :</b> Payez par <b>Orange Money</b> au <b>+243 892 336 324</b> (Titulaire : <b>KONGAWI PATRICK MICHAEL</b>), envoyez la capture sur <b>WhatsApp</b> au même numéro, puis cliquez sur <b>🔑 Entrer un Code VIP</b> en bas.</p>';
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        async function envoyer() {
+            const input = document.getElementById('msg-input');
+            const texte = input.value.trim();
+            if (!texte) return;
+            input.value = '';
+
+            const box = document.getElementById('chat-box');
+            const userDiv = document.createElement('div');
+            userDiv.className = 'msg msg-user';
+            userDiv.textContent = texte;
+            box.appendChild(userDiv);
+
+            if (!estVip && compteur >= MAX_ESSAIS) {
+                afficherPaywall();
+                return;
+            }
+
+            const botDiv = document.createElement('div');
+            botDiv.className = 'msg msg-bot';
+            botDiv.textContent = '⏳ AfricaGPT réfléchit...';
+            box.appendChild(botDiv);
+            box.scrollTop = box.scrollHeight;
+
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: texte, historique: historique, compteur: compteur, est_vip: estVip })
+                });
+                const data = await res.json();
+                if (data.bloque) {
+                    botDiv.remove();
+                    afficherPaywall();
+                } else {
+                    botDiv.textContent = data.reponse;
+                    historique.push({ role: 'user', content: texte });
+                    historique.push({ role: 'assistant', content: data.reponse });
+                    compteur++;
+                    localStorage.setItem('africagpt_compteur', compteur.toString());
+                    majBadge();
+                }
+            } catch (e) {
+                botDiv.textContent = '⚠️ Erreur réseau. Vérifiez votre connexion Internet.';
+            }
+            box.scrollTop = box.scrollHeight;
+        }
+    </script>
+</body>
+</html>
 
