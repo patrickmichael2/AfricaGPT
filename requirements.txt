@@ -1,5 +1,4 @@
-groq
-gradio
-duckduckgo-search
 fastapi
 uvicorn
+groq
+duckduckgo-search
