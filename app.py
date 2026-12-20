@@ -2,7 +2,7 @@ import os
 import glob
 from datetime import datetime
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 from groq import Groq
 from duckduckgo_search import DDGS
@@ -120,80 +120,10 @@ RÈGLE LINGUISTIQUE N°1 (STRICTEMENT OBLIGATOIRE) :
     except Exception as e:
         return {"bloque": False, "reponse": f"⚠️ Erreur de connexion ({type(e).__name__}). Réessayez dans un instant."}
 
-HTML_PAGE = """<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>AfricaGPT</title>
-    <meta name="application-name" content="AfricaGPT">
-    <meta name="apple-mobile-web-app-title" content="AfricaGPT">
-    <meta name="theme-color" content="#0B1120">
-    <link rel="manifest" href="/manifest.json">
-    <link rel="icon" type="image/png" href="/logo.png">
-    <link rel="apple-touch-icon" href="/logo.png">
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { background: #0B1120; color: #F8FAFC; display: flex; flex-direction: column; height: 100dvh; max-width: 720px; margin: 0 auto; }
-        header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #111827; border-bottom: 1px solid #1F2937; }
-        .brand { display: flex; align-items: center; gap: 12px; }
-        .logo-img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35); }
-        .brand h1 { font-size: 1.25rem; font-weight: 700; color: #FBBF24; }
-        .brand p { font-size: 0.75rem; color: #9CA3AF; }
-        .badge-quota { background: #1E293B; border: 1px solid #334155; padding: 6px 10px; border-radius: 20px; font-size: 0.78rem; color: #34D399; font-weight: 600; }
-        .badge-vip { background: linear-gradient(135deg, #D97706, #F59E0B); color: #0B1120; border: none; }
-        #chat-box { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-        .msg { max-width: 85%; padding: 12px 15px; border-radius: 16px; line-height: 1.45; font-size: 0.95rem; white-space: pre-wrap; word-wrap: break-word; }
-        .msg-user { align-self: flex-end; background: linear-gradient(135deg, #D97706, #B45309); color: #FFF; border-bottom-right-radius: 4px; }
-        .msg-bot { align-self: flex-start; background: #1E293B; color: #F1F5F9; border: 1px solid #334155; border-bottom-left-radius: 4px; }
-        .paywall { background: #172033; border: 1px solid #F59E0B; border-radius: 16px; padding: 16px; font-size: 0.9rem; line-height: 1.5; }
-        .paywall h3 { color: #FBBF24; margin-bottom: 8px; }
-        .paywall ul { margin: 8px 0 12px 18px; }
-        .toolbar { display: flex; justify-content: space-between; padding: 6px 16px; background: #0F172A; border-top: 1px solid #1E293B; }
-        .btn-link { background: none; border: none; color: #94A3B8; font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
-        .vip-panel { display: none; padding: 12px 16px; background: #1E293B; border-top: 1px solid #334155; gap: 8px; flex-direction: column; }
-        .vip-row { display: flex; gap: 8px; }
-        .vip-row input { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #475569; background: #0F172A; color: #FFF; }
-        .vip-row button { padding: 10px 16px; border-radius: 10px; border: none; background: #10B981; color: #064E3B; font-weight: 700; cursor: pointer; }
-        .input-area { display: flex; gap: 8px; padding: 12px 16px; background: #111827; border-top: 1px solid #1F2937; }
-        .input-area input { flex: 1; padding: 12px 14px; border-radius: 14px; border: 1px solid #374151; background: #1F2937; color: #FFF; font-size: 1rem; outline: none; }
-        .input-area input:focus { border-color: #F59E0B; }
-        .input-area button { padding: 0 18px; border-radius: 14px; border: none; background: linear-gradient(135deg, #F59E0B, #D97706); color: #0B1120; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
-    </style>
-</head>
-<body>
-    <header>
-        <div class="brand">
-            <img src="/logo.png" alt="AfricaGPT" class="logo-img" onerror="this.style.display='none'">
-            <div>
-                <h1>AfricaGPT</h1>
-                <p>L'IA multilingue d'Afrique</p>
-            </div>
-        </div>
-        <div id="quota-badge" class="badge-quota">🎁 5/5 gratuits</div>
-    </header>
+@app.get("/")
+def index():
+    return FileResponse("index.html")
 
-    <div id="chat-box">
-        <div class="msg msg-bot">🌍 <b>Mbote ! Bara ala ! Habari ! Bonjour !</b><br>Je suis <b>AfricaGPT</b>. Pose-moi ta question dans n'importe quelle langue, je te répondrai dans ta langue.</div>
-    </div>
-
-    <div class="toolbar">
-        <button class="btn-link" onclick="effacerChat()">🗑️ Effacer</button>
-        <button class="btn-link" style="color:#FBBF24; font-weight:600;" onclick="toggleVip()">🔑 Entrer un Code VIP</button>
-    </div>
-
-    <div id="vip-panel" class="vip-panel">
-        <div class="vip-row">
-            <input type="text" id="code-input" placeholder="Entrez votre code VIP...">
-            <button onclick="activerVip()">Activer</button>
-        </div>
-        <div id="vip-msg" style="font-size:0.85rem; color:#FBBF24;"></div>
-    </div>
-
-    <div class="input-area">
-        <input type="text" id="msg-input" placeholder="Écrivez votre question..." onkeypress="if(event.key==='Enter') envoyer()">
-        <button onclick="envoyer()">Envoyer</button>
-    </div>
-
-    <script>
-        const MAX_ESSAIS = 5;
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 10000))
+    uvicorn.run(app, host="0.0.0.0", port=port)
