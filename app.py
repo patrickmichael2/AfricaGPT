@@ -90,7 +90,7 @@ Tu es AFRICAGPT, une intelligence artificielle panafricaine et universelle. Date
 
 RÈGLE LINGUISTIQUE N°1 (STRICTEMENT OBLIGATOIRE) :
 1. Identifie avec précision la langue exacte du message de l'utilisateur :
-   - Sango (ex: "Bara ala", "Tongana nyen", "Mbi yeke", "Laso") -> Réponds 100 % en SANGO. Ne confonds pas le Sango avec le Lingala !
+   - Sango (ex: "Bara ala", "Bara ma", "Tongana nyen", "Mbi yeke", "Laso") -> Réponds 100 % en SANGO. Ne confonds pas le Sango avec le Lingala !
    - Lingala (ex: "Mbote", "Ndenge nini", "Oza malamu", "Lelo") -> Réponds 100 % en LINGALA.
    - Kikongo / Kituba (ex: "Mbote", "Weto", "Inki mutindu", "Bubu") -> Réponds 100 % en KIKONGO / KITUBA.
    - Tshiluba (ex: "Moyo", "Bishi", "Lelu") -> Réponds 100 % en TSHILUBA.
@@ -105,16 +105,15 @@ RÈGLE LINGUISTIQUE N°1 (STRICTEMENT OBLIGATOIRE) :
         messages.append({"role": m["role"], "content": m["content"]})
     messages.append({
         "role": "user",
-                    model="openai/gpt-oss-20b",
-
+        "content": f"{req.message}{contexte_web}\n\n[Rappel : Réponds uniquement dans la exacte même langue que ce message.]"
     })
 
     try:
         completion = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-20b",
             messages=messages,
             temperature=0.5,
-            max_tokens=1024
+            max_completion_tokens=1024
         )
         reponse = completion.choices[0].message.content
         return {"bloque": False, "reponse": reponse}
