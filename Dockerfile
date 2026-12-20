@@ -10,6 +10,5 @@ COPY *.png .
 
 EXPOSE 10000
 ENV PORT=10000
-ENV GRADIO_SERVER_NAME="0.0.0.0"
 
 CMD ["python", "app.py"]
