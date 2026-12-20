@@ -105,7 +105,8 @@ RÈGLE LINGUISTIQUE N°1 (STRICTEMENT OBLIGATOIRE) :
         messages.append({"role": m["role"], "content": m["content"]})
     messages.append({
         "role": "user",
-        "content": f"{req.message}{contexte_web}\n\n[Rappel : Réponds uniquement dans la exacte même langue que ce message.]"
+                    model="openai/gpt-oss-20b",
+
     })
 
     try:
