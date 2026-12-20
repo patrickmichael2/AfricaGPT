@@ -1,9 +1,8 @@
 import os
 import glob
+import base64
 from datetime import datetime
 import gradio as gr
-from fastapi import FastAPI
-from fastapi.responses import FileResponse, JSONResponse
 from groq import Groq
 from duckduckgo_search import DDGS
 
@@ -39,9 +38,14 @@ Pour débloquer **AfricaGPT** en accès illimité, choisissez votre formule :
 2. **Institutions & Nations Unies :** Contactez-nous directement sur **WhatsApp** au **`+243 892 336 324`** pour recevoir une offre technique et financière (Proforma).
 """
 
-# Détection automatique de votre image logo (.png)
+# Détection automatique de votre image logo (.png) et encodage direct en Base64
 fichiers_png = glob.glob("*.png")
 FICHIER_LOGO = fichiers_png[0] if fichiers_png else None
+
+logo_base64 = ""
+if FICHIER_LOGO and os.path.exists(FICHIER_LOGO):
+    with open(FICHIER_LOGO, "rb") as f:
+        logo_base64 = base64.b64encode(f.read()).decode("utf-8")
 
 def verifier_code(code_saisi):
     if not code_saisi or not code_saisi.strip():
@@ -60,7 +64,7 @@ def extraire_texte(contenu):
     return str(contenu)
 
 def rechercher_actualites_web(requete):
-    mots_cles_actu = ["actualité", "actualités", "info", "infos", "nouvelle", "nouvelles", "aujourd'hui", "lelo", "sango", "nsango", "news", "today", "score", "match", "prix", "taux"]
+    mots_cles_actu = ["actualité", "actualités", "info", "infos", "nouvelle", "nouvelles", "aujourd'hui", "lelo", "sango", "nsango", "news", "today", "score", "match", "prix", "taux", "laso"]
     if any(mot in requete.lower() for mot in mots_cles_actu):
         try:
             with DDGS() as ddgs:
@@ -87,12 +91,13 @@ def discuter(message, historique, compteur, est_vip):
     contexte_web = rechercher_actualites_web(message)
 
     system_prompt = f"""
-Tu es AFRICAGPT, une intelligence artificielle conçue pour servir les populations africaines et de la RDC. Date d'aujourd'hui : {date_du_jour}.
+Tu es AFRICAGPT, une intelligence artificielle universelle conçue pour servir toutes les populations d'Afrique et du monde entier. Date d'aujourd'hui : {date_du_jour}.
 
-RÈGLE LINGUISTIQUE N°1 (ABSOLUE) :
-- Détecte la langue exacte du message de l'utilisateur et réponds 100 % DANS CETTE MÊME LANGUE.
-- Si l'utilisateur écrit en LINGALA (ex: Mbote, Ndenge nini, Pesa ngai ba sango ya lelo), réponds TOUJOURS et UNIQUEMENT en LINGALA naturel. Traduis toutes les informations en LINGALA sans aucun mot de français.
-- Si l'utilisateur écrit en FRANÇAIS, SWAHILI, KIKONGO, TSHILUBA, ANGLAIS ou toute autre langue, réponds uniquement dans cette même langue.
+RÈGLE LINGUISTIQUE UNIVERSELLE (APPLICABLE À 100 % DES LANGUES DU MONDE) :
+1. Identifie automatiquement et précisément la langue utilisée par l'utilisateur dans son message (qu'il s'agisse d'une langue africaine locale comme le Sango, le Lingala, le Swahili, le Kikongo, le Tshiluba, le Wolof, le Bambara, le Haoussa, le Peul, le Yoruba, le Zulu, l'Amharique, ou d'une langue internationale comme le Français, l'Anglais, le Portugais, l'Arabe, l'Espagnol, etc.).
+2. Rédige TOUJOURS et UNIQUEMENT ta réponse dans cette exacte même langue.
+3. Si des informations d'actualité ou de recherche sont fournies dans une autre langue (comme l'anglais ou le français), traduis-les intégralement dans la langue de l'utilisateur avant de répondre.
+4. Ne réponds JAMAIS en français ou en anglais si la question a été posée dans une autre langue, sauf si l'utilisateur demande explicitement une traduction.
 """
 
     messages_groq = [{"role": "system", "content": system_prompt}]
@@ -104,14 +109,14 @@ RÈGLE LINGUISTIQUE N°1 (ABSOLUE) :
     
     messages_groq.append({
         "role": "user",
-        "content": f"{message}{contexte_web}\n\n[Instruction : Réponds strictement dans la même langue que la question ci-dessus.]"
+        "content": f"{message}{contexte_web}\n\n[CONSIGNE OBLIGATOIRE : Détecte la langue exacte du message ci-dessus et réponds intégralement dans cette seule et même langue, quelle qu'elle soit.]"
     })
 
     try:
         completion = client.chat.completions.create(
             model="openai/gpt-oss-20b",
             messages=messages_groq,
-            temperature=0.6,
+            temperature=0.5,
             max_completion_tokens=1000
         )
         reponse = completion.choices[0].message.content
@@ -139,23 +144,35 @@ theme_africagpt = gr.themes.Soft(
     neutral_hue="slate"
 )
 
-head_pwa = """
+# Manifeste PWA avec votre logo encodé directement en Base64
+icone_data_url = f"data:image/png;base64,{logo_base64}" if logo_base64 else ""
+manifest_json_str = f'{{"name":"AfricaGPT","short_name":"AfricaGPT","start_url":"/","display":"standalone","background_color":"#0F172A","theme_color":"#0F172A","icons":[{{"src":"{icone_data_url}","sizes":"512x512","type":"image/png"}}]}}'
+manifest_b64 = base64.b64encode(manifest_json_str.encode("utf-8")).decode("utf-8")
+
+head_pwa = f"""
 <meta name="application-name" content="AfricaGPT">
 <meta name="apple-mobile-web-app-title" content="AfricaGPT">
 <meta name="theme-color" content="#0F172A">
-<link rel="manifest" href="/manifest.json">
-<link rel="apple-touch-icon" href="/app-logo.png">
-<link rel="icon" type="image/png" href="/app-logo.png">
+<link rel="icon" type="image/png" href="{icone_data_url}">
+<link rel="apple-touch-icon" href="{icone_data_url}">
+<link rel="manifest" href="data:application/manifest+json;base64,{manifest_b64}">
+"""
+
+html_entete = f"""
+<div style="display: flex; align-items: center; gap: 14px; margin-bottom: 8px;">
+    {'<img src="' + icone_data_url + '" style="width: 64px; height: 64px; border-radius: 14px; object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">' if icone_data_url else '🌍'}
+    <div>
+        <h1 style="margin: 0; font-size: 1.8rem;">AfricaGPT</h1>
+        <p style="margin: 0; opacity: 0.85; font-style: italic;">L'intelligence artificielle multilingue au service de l'Afrique et du monde</p>
+    </div>
+</div>
 """
 
 with gr.Blocks(title="AfricaGPT", head=head_pwa) as demo:
     compteur_state = gr.State(0)
     vip_state = gr.State(False)
 
-    with gr.Row():
-        if FICHIER_LOGO:
-            gr.Image(value=FICHIER_LOGO, width=70, height=70, show_label=False, container=False, interactive=False)
-        gr.Markdown("# AfricaGPT\n*L'intelligence artificielle multilingue au service de l'Afrique et du monde*")
+    gr.HTML(html_entete)
     
     statut_affichage = gr.Markdown(f"🎁 Essais gratuits restants : {ESSAIS_GRATUITS}/{ESSAIS_GRATUITS}")
     
@@ -178,37 +195,10 @@ with gr.Blocks(title="AfricaGPT", head=head_pwa) as demo:
     btn_effacer.click(effacer_discussion, None, [chatbot])
     btn_code.click(verifier_code, [code_input], [vip_state, msg_code])
 
-# Serveur FastAPI pour imposer votre logo et le nom AfricaGPT lors de l'installation mobile
-app = FastAPI()
-
-@app.get("/app-logo.png")
-def get_logo():
-    if FICHIER_LOGO and os.path.exists(FICHIER_LOGO):
-        return FileResponse(FICHIER_LOGO, media_type="image/png")
-    return JSONResponse({"error": "Logo introuvable"}, status_code=404)
-
-@app.get("/manifest.json")
-def get_manifest():
-    return JSONResponse({
-        "name": "AfricaGPT",
-        "short_name": "AfricaGPT",
-        "start_url": "/",
-        "display": "standalone",
-        "background_color": "#0F172A",
-        "theme_color": "#0F172A",
-        "icons": [
-            {
-                "src": "/app-logo.png",
-                "sizes": "512x512",
-                "type": "image/png",
-                "purpose": "any maskable"
-            }
-        ]
-    })
-
-app = gr.mount_gradio_app(app, demo, path="/", theme=theme_africagpt, favicon_path=FICHIER_LOGO)
-
-if __name__ == "__main__":
-    import uvicorn
-    port = int(os.environ.get("PORT", 10000))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+demo.launch(
+    server_name="0.0.0.0",
+    server_port=int(os.environ.get("PORT", 10000)),
+    theme=theme_africagpt,
+    favicon_path=FICHIER_LOGO,
+    allowed_paths=["."]
+)
