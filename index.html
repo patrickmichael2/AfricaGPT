@@ -77,14 +77,28 @@
         const MAX_ESSAIS = 5;
         let compteur = parseInt(localStorage.getItem('africagpt_compteur') || '0');
         let estVip = localStorage.getItem('africagpt_vip') === 'true';
+        let codeVipSauve = localStorage.getItem('africagpt_code') || '';
+        let expVip = localStorage.getItem('africagpt_exp') || '';
         let historique = new Array();
 
+        function verifierExpirationLocale() {
+            if (estVip && expVip) {
+                const aujourdhui = new Date().toISOString().split('T')[0];
+                if (aujourdhui > expVip) {
+                    estVip = false;
+                    localStorage.setItem('africagpt_vip', 'false');
+                }
+            }
+        }
+
         function majBadge() {
+            verifierExpirationLocale();
             const badge = document.getElementById('quota-badge');
             if (estVip) {
-                badge.textContent = '🌟 VIP Illimité';
+                badge.textContent = expVip ? '🌟 VIP (jusqu\'au ' + expVip + ')' : '🌟 VIP Actif';
                 badge.classList.add('badge-vip');
             } else {
+                badge.classList.remove('badge-vip');
                 const restant = Math.max(0, MAX_ESSAIS - compteur);
                 badge.textContent = '🎁 ' + restant + '/' + MAX_ESSAIS + ' gratuits';
             }
@@ -102,7 +116,7 @@
         }
 
         async function activerVip() {
-            const code = document.getElementById('code-input').value;
+            const code = document.getElementById('code-input').value.trim();
             const msgDiv = document.getElementById('vip-msg');
             msgDiv.textContent = 'Vérification...';
             const res = await fetch('/api/verifier-code', {
@@ -114,17 +128,24 @@
             msgDiv.textContent = data.message;
             if (data.valide) {
                 estVip = true;
+                codeVipSauve = code;
+                expVip = data.expiration || '';
                 localStorage.setItem('africagpt_vip', 'true');
+                localStorage.setItem('africagpt_code', codeVipSauve);
+                localStorage.setItem('africagpt_exp', expVip);
                 majBadge();
             }
         }
 
-        function afficherPaywall() {
+        function afficherPaywall(expire) {
             const box = document.getElementById('chat-box');
             const div = document.createElement('div');
             div.className = 'paywall';
-            div.innerHTML = '<h3>🔒 Vos 5 questions gratuites sont terminées</h3>' +
-                '<p>Débloquez <b>AfricaGPT</b> en illimité avec notre tarif de lancement :</p>' +
+            const titre = expire
+                ? '<h3>⏳ Votre abonnement VIP est arrivé à expiration</h3>'
+                : '<h3>🔒 Vos 5 questions gratuites sont terminées</h3>';
+            div.innerHTML = titre +
+                '<p>Débloquez ou renouvelez <b>AfricaGPT</b> avec notre tarif de lancement :</p>' +
                 '<ul>' +
                 '<li><b>👤 Personnel :</b> 2 $ / mois (5 500 FC) ou 20 $ / an</li>' +
                 '<li><b>🤝 ONG / ASBL :</b> 8 $ / mois (22 000 FC) ou 80 $ / an</li>' +
@@ -142,6 +163,7 @@
             if (!texte) return;
             input.value = '';
 
+            verifierExpirationLocale();
             const box = document.getElementById('chat-box');
             const userDiv = document.createElement('div');
             userDiv.className = 'msg msg-user';
@@ -149,7 +171,7 @@
             box.appendChild(userDiv);
 
             if (!estVip && compteur >= MAX_ESSAIS) {
-                afficherPaywall();
+                afficherPaywall(expVip !== '');
                 return;
             }
 
@@ -160,28 +182,3 @@
             box.scrollTop = box.scrollHeight;
 
             try {
-                const res = await fetch('/api/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: texte, historique: historique, compteur: compteur, est_vip: estVip })
-                });
-                const data = await res.json();
-                if (data.bloque) {
-                    botDiv.remove();
-                    afficherPaywall();
-                } else {
-                    botDiv.textContent = data.reponse;
-                    historique.push({ role: 'user', content: texte });
-                    historique.push({ role: 'assistant', content: data.reponse });
-                    compteur++;
-                    localStorage.setItem('africagpt_compteur', compteur.toString());
-                    majBadge();
-                }
-            } catch (e) {
-                botDiv.textContent = '⚠️ Erreur réseau. Vérifiez votre connexion Internet.';
-            }
-            box.scrollTop = box.scrollHeight;
-        }
-    </script>
-</body>
-</html>
